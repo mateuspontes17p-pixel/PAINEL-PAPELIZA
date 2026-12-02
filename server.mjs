@@ -1,0 +1,6 @@
+import {createServer} from 'node:http';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
+import worker from './dist/server/index.js';
+const dir=process.env.DATA_DIR||'.data';await mkdir(dir,{recursive:true});
+const bucket={async get(key){try{return {body:await readFile(dir+'/'+key.split('/')[1])}}catch(e){if(e.code==='ENOENT')return null;throw e}},async put(key,value){try{await writeFile(dir+'/'+key.split('/')[1],value,{flag:'wx'});return true}catch(e){if(e.code==='EEXIST')return null;throw e}}};
+createServer(async(req,res)=>{try{let chunks=[],size=0;for await(const chunk of req){size+=chunk.length;if(size>8000000){res.writeHead(413);res.end();return}chunks.push(chunk)}const request=new Request('http://localhost'+req.url,{method:req.method,headers:req.headers,body:chunks.length?Buffer.concat(chunks):undefined});const response=await worker.fetch(request,{BUCKET:bucket});res.writeHead(response.status,Object.fromEntries(response.headers));res.end(Buffer.from(await response.arrayBuffer()))}catch{res.writeHead(500);res.end('Falha ao processar solicitação')}}).listen(Number(process.env.PORT||(process.argv.includes('--port')?process.argv[process.argv.indexOf('--port')+1]:3000)),'0.0.0.0');
