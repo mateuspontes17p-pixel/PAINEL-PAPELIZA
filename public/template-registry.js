@@ -61,8 +61,48 @@ export const TEMPLATES = Object.freeze([
       contact: { whatsapp: '554399953336', instagram: 'https://www.instagram.com/lapisdecorpapelaria/', mapUrl: 'https://maps.app.goo.gl/SE1D8WGk5qQjX8FF6' }
     }),
     fields: Object.freeze(['storeName', 'heroEyebrow', 'heroTitle', 'heroSubtitle', 'aboutEyebrow', 'aboutTitle', 'aboutText', 'address', 'hours', 'footerTagline'])
+  }),
+  // Modelo estrutural (Fábrica de Vitrines): não pertence a nenhuma loja e é desenhado pelo motor
+  // modelos/aurora/shop.js, não por ganchos HTML. Ponto de partida = logo, cores e contatos atuais
+  // da loja (modelos/aurora/store-data.js); a configuração abaixo só sobrepõe o que a loja editar.
+  Object.freeze({
+    id: 'aurora',
+    name: 'Papelaria Aurora',
+    description: 'Banners em carrossel, categorias com fotos redondas e carrinho com envio pelo WhatsApp.',
+    nativeStore: null,
+    generic: true,
+    engine: 'aurora',
+    originTexts: Object.freeze([]),
+    path: 'loja/index.html',
+    cssVars: Object.freeze({ primary: ['--brand'], accent: ['--accent'] }),
+    defaults: Object.freeze({
+      colors: { primary: '#007c83', accent: '#ffcf4b' },
+      texts: {
+        storeName: '',
+        heroEyebrow: 'Escolha seus produtos e adicione ao carrinho',
+        heroTitle: 'Tudo para estudar e criar',
+        heroSubtitle: 'Materiais para dar vida às suas ideias.',
+        aboutText: 'Escolha seus produtos e fale com a gente pelo WhatsApp.',
+        address: '',
+        footerTagline: ''
+      },
+      contact: { whatsapp: '', instagram: '', mapUrl: '' }
+    }),
+    fields: Object.freeze(['storeName', 'heroEyebrow', 'heroTitle', 'heroSubtitle', 'aboutText', 'address', 'footerTagline'])
   })
 ]);
+
+// Modelos desenhados por ganchos HTML (data-ap-*) nas páginas clássicas.
+export const CLASSIC_TEMPLATES = Object.freeze(TEMPLATES.filter(template => !template.engine));
+// Página clássica de cada loja de origem: usada quando a loja não publicou o Aurora.
+export const CLASSIC_PAGE = Object.freeze({ 'london-papelaria': 'london/index.html', 'lapis-de-cor': 'vitrine/index.html' });
+
+// Endereço público da vitrine de uma loja para um modelo.
+export function storefrontPath(templateId, storeSlug) {
+  const template = findTemplate(templateId);
+  if (template?.engine === 'aurora') return 'loja/index.html?loja=' + encodeURIComponent(storeSlug || '');
+  return template?.path || CLASSIC_PAGE[storeSlug] || 'loja/index.html?loja=' + encodeURIComponent(storeSlug || '');
+}
 
 export function findTemplate(id) {
   return TEMPLATES.find(template => template.id === id) || null;

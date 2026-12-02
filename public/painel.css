@@ -69,3 +69,4 @@ button,a.button{min-height:36px}
 @media(max-width:1100px){.ap-layout{grid-template-columns:1fr}.ap-preview{position:static;order:-1}.ap-frame-wrap{height:62vh}}
 @media(max-width:650px){.ap-colors{grid-template-columns:1fr}.ap-buttons button{flex:1 1 100%}.ap-preview-bar{align-items:stretch}.ap-frame-wrap{padding:6px;height:56vh}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+.aurora-card{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.aurora-card img{width:180px;max-width:100%;border-radius:10px}.aurora-card a{margin-right:12px}

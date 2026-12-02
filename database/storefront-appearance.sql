@@ -15,7 +15,9 @@ create table public.storefront_templates (
 );
 insert into public.storefront_templates(id, name, native_store_slug, generic) values
   ('london', 'London', 'london-papelaria', true),
-  ('lapis-de-cor', 'Lápis de Cor', 'lapis-de-cor', true);
+  ('lapis-de-cor', 'Lápis de Cor', 'lapis-de-cor', true),
+  -- Modelo estrutural da Fábrica de Vitrines: sem loja de origem; publica em modo loja com WhatsApp próprio.
+  ('aurora', 'Papelaria Aurora', null, true);
 
 -- Mesma validação de public/template-registry.js. O banco é a autoridade: o navegador só ajuda.
 create function public.appearance_config_valid(p_store uuid, cfg jsonb) returns boolean

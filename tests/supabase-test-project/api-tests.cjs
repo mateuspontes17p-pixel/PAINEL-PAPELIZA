@@ -53,7 +53,7 @@ const uid = () => crypto.randomUUID();
     let r = await rest('GET', 'stores?select=id,name,slug'); check(r.status === 200 && r.json.length === 2, 'lê lojas (id, nome, slug)', r.status);
     r = await rest('GET', 'catalog_products?select=id,store_id'); check(r.status === 200 && r.json.length === 2, 'lê só produtos visíveis (catálogo existente intacto)', JSON.stringify(r.json).slice(0, 80));
     r = await rest('GET', 'admin_access?select=*', { headers: { 'Accept-Profile': 'private' } }); check(denied(r) || r.status >= 400, 'schema private não é exposto', r.status);
-    r = await rest('GET', 'storefront_templates?select=id'); check(r.status === 200 && r.json.length === 2, 'lê o catálogo de modelos (2)', r.status);
+    r = await rest('GET', 'storefront_templates?select=id'); check(r.status === 200 && r.json.length === 3, 'lê o catálogo de modelos (3)', r.status);
     r = await rest('GET', 'storefront_appearance?select=published_template_id,published'); check(r.status === 200 && Array.isArray(r.json), 'lê só colunas publicadas da aparência', r.status);
     r = await rest('GET', 'storefront_appearance?select=draft'); check(denied(r), 'NÃO lê o rascunho', r.status);
     r = await rest('GET', 'storefront_appearance?select=*'); check(denied(r), 'select=* é recusado (privilégio por coluna)', r.status);

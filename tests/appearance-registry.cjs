@@ -41,7 +41,17 @@ const fs = require('node:fs'), assert = require('node:assert/strict');
   assert.equal(R.normalizeWhatsApp(R.formatWhatsApp('5543996654884')), '5543996654884'); // ida e volta
 
   // --- modelos e publicação
-  assert.deepEqual(R.TEMPLATES.map(t => t.id), ['london', 'lapis-de-cor']);
+  assert.deepEqual(R.TEMPLATES.map(t => t.id), ['london', 'lapis-de-cor', 'aurora']);
+  assert.deepEqual(R.CLASSIC_TEMPLATES.map(t => t.id), ['london', 'lapis-de-cor']);
+  // Papelaria Aurora: sem loja de origem; publica só em modo loja com WhatsApp; vitrine em /loja/?loja=
+  const aurora = R.findTemplate('aurora');
+  assert.equal(aurora.nativeStore, null); assert.equal(aurora.engine, 'aurora');
+  assert.ok(!R.canPublishTemplate('lapis-de-cor', 'aurora', {}));
+  assert.ok(!R.canPublishTemplate('lapis-de-cor', 'aurora', { options: { storeMode: true } }));
+  assert.ok(R.canPublishTemplate('lapis-de-cor', 'aurora', { options: { storeMode: true }, contact: { whatsapp: '554399953336' } }));
+  assert.equal(R.storefrontPath('aurora', 'london-papelaria'), 'loja/index.html?loja=london-papelaria');
+  assert.equal(R.storefrontPath('london', 'london-papelaria'), 'london/index.html');
+  for (const key of aurora.fields) assert.ok(Object.hasOwn(R.TEXT_LIMITS, key), 'aurora: campo fora do contrato ' + key);
   assert.ok(R.canPublishTemplate('london-papelaria', 'london')); assert.ok(R.canPublishTemplate('lapis-de-cor', 'lapis-de-cor'));
   assert.ok(!R.canPublishTemplate('london-papelaria', 'lapis-de-cor')); assert.ok(!R.canPublishTemplate('lapis-de-cor', 'london'));
   assert.ok(!R.canPublishTemplate('qualquer-loja', 'london')); assert.ok(!R.canPublishTemplate('london-papelaria', 'inexistente'));
@@ -64,7 +74,7 @@ const fs = require('node:fs'), assert = require('node:assert/strict');
     london: fs.readFileSync('public/london/catalog-online.js', 'utf8').match(/colors:\{primary:'(#[0-9a-f]{6})',accent:'(#[0-9a-f]{6})'\}/i),
     'lapis-de-cor': fs.readFileSync('public/vitrine/catalogo.js', 'utf8').match(/"primary":\s*"(#[0-9a-f]{6})",\s*"accent":\s*"(#[0-9a-f]{6})"/i)
   };
-  for (const t of R.TEMPLATES) {
+  for (const t of R.CLASSIC_TEMPLATES) {
     assert.ok(runtime[t.id], t.id + ': configuração de cores não encontrada');
     assert.equal(runtime[t.id][1].toLowerCase(), t.defaults.colors.primary, t.id + ': cor principal padrão difere da vitrine');
     assert.equal(runtime[t.id][2].toLowerCase(), t.defaults.colors.accent, t.id + ': cor de destaque padrão difere da vitrine');
@@ -88,7 +98,7 @@ const fs = require('node:fs'), assert = require('node:assert/strict');
   assert.equal(count(html.london, 'data-ap-whatsapp-display'), 2); assert.equal(count(html['lapis-de-cor'], 'data-ap-textnode="storeName"'), 2);
   // --- textos institucionais: ganchos, padrões iguais ao HTML e validação
   const fieldHook = { aboutText: 'data-ap="aboutText"', address: 'data-ap-lines="address"', hours: 'data-ap-lines="hours"', footerTagline: 'data-ap="footerTagline"' };
-  for (const t of R.TEMPLATES) {
+  for (const t of R.CLASSIC_TEMPLATES) {
     for (const key of ['aboutText', 'address', 'hours', 'footerTagline']) {
       assert.equal(t.fields.includes(key), count(html[t.id], fieldHook[key]) === 1, t.id + ': campo ' + key + ' e gancho HTML divergem');
       if (t.fields.includes(key)) {
@@ -118,7 +128,7 @@ const fs = require('node:fs'), assert = require('node:assert/strict');
   assert.ok(!R.canPublishTemplate('loja-nova', 'london', { options: { storeMode: true } }), 'modo loja sem WhatsApp não publica');
   assert.ok(!R.canPublishTemplate('loja-nova', 'london', { options: { storeMode: false } }) && !R.canPublishTemplate('loja-nova', 'london', {}) && !R.canPublishTemplate('loja-nova', 'london'));
   assert.ok(!R.canPublishTemplate('loja-nova', 'inexistente', sm));
-  for (const t of R.TEMPLATES) {
+  for (const t of R.CLASSIC_TEMPLATES) {
     assert.equal(t.generic, true);
     for (const hook of ['data-ap="aboutEyebrow"', 'data-ap="aboutTitle"']) assert.equal(count(html[t.id], hook), 1, t.id + ' sem ' + hook);
     for (const key of ['aboutEyebrow', 'aboutTitle']) {

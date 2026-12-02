@@ -1,7 +1,7 @@
 // Editor visual: aba "Aparência" do painel. Carrega depois do login (observa #authenticated-panel).
 // Fluxo: editar -> prévia ao vivo (iframe, sem salvar) -> Salvar rascunho -> Publicar -> Restaurar versão.
 // Autorização e validação definitivas ficam no banco; este módulo só guia a pessoa e evita erros óbvios.
-import { TEMPLATES, findTemplate, validateAppearance, canPublishTemplate, contrastRatio, normalizeWhatsApp, formatWhatsApp, TEXT_LABELS } from './template-registry.js';
+import { TEMPLATES, CLASSIC_TEMPLATES, findTemplate, validateAppearance, canPublishTemplate, contrastRatio, normalizeWhatsApp, formatWhatsApp, storefrontPath, TEXT_LABELS } from './template-registry.js';
 import { loadAppearance, loadHistory, saveDraft, publish, restore, uploadBrandImage, UNAVAILABLE, MAX_IMAGE_BYTES } from './appearance-api.js';
 
 const $ = id => document.getElementById(id);
@@ -113,7 +113,7 @@ function renderState() {
   $('ap-publish').textContent = state.confirmTimer ? 'Confirmar publicação' : 'Publicar na vitrine';
   const note = $('ap-template-note');
   note.hidden = gate;
-  note.textContent = gate ? '' : 'Este modelo é de outra loja. Para publicá-lo, ative o "modo loja" (oculta avisos e dados de demonstração) e informe o WhatsApp da sua loja; preencha também endereço, horários, logotipo e banner. Você pode explorar e salvar como rascunho.';
+  note.textContent = gate ? '' : template()?.engine ? 'Para publicar a Papelaria Aurora, marque "Esta é a vitrine real da minha loja" e confirme o WhatsApp de pedidos. A logo, as cores e os produtos atuais da loja já aparecem na prévia.' : 'Este modelo é de outra loja. Para publicá-lo, ative o "modo loja" (oculta avisos e dados de demonstração) e informe o WhatsApp da sua loja; preencha também endereço, horários, logotipo e banner. Você pode explorar e salvar como rascunho.';
   for (const key of IMAGE_KEYS) $(IMAGE_CLEAR[key]).hidden = !(state.images[key] || state.files[key]);
   document.querySelectorAll('#ap-form [data-needs-write]').forEach(n => { n.disabled = !canWrite; });
 }
@@ -133,7 +133,7 @@ function applyTemplateUI() {
     input.placeholder = t.defaults.colors[key];
     $('ap-' + key + '-picker').value = HEX.test(input.value.trim()) ? input.value.trim() : t.defaults.colors[key];
   }
-  $('ap-open').href = t.path;
+  $('ap-open').href = storefrontPath(t.id, store().slug);
   $('ap-open').hidden = false;
   updateContrast();
 }
@@ -178,7 +178,7 @@ window.addEventListener('message', event => {
 
 // ---------- dados <-> formulário ----------
 function populate(row) {
-  const t = findTemplate(row?.draftTemplateId) || findTemplate(store().slug === 'london-papelaria' ? 'london' : 'lapis-de-cor') || TEMPLATES[0];
+  const t = findTemplate(row?.draftTemplateId) || CLASSIC_TEMPLATES.find(c => c.nativeStore === store().slug) || findTemplate('aurora') || TEMPLATES[0];
   state.templateId = t.id;
   const config = row?.draft || {};
   for (const key of ['primary', 'accent']) {
@@ -330,15 +330,38 @@ function buildTemplates() {
     const own = t.nativeStore === store().slug;
     body.append(el('strong', t.name + (own ? ' · atual da loja' : '')), el('small', t.description));
     label.append(radio, body);
-    radio.addEventListener('change', () => {
-      state.templateId = t.id;
-      applyTemplateUI();
-      loadFrame();
-      renderState();
-    });
+    radio.addEventListener('change', () => selectTemplate(t.id));
     box.append(label);
   }
 }
+
+// Troca de modelo. No Aurora (sem loja de origem), já deixa o formulário pronto para publicar:
+// modo loja ligado e WhatsApp/Instagram atuais da loja (do modelo clássico dela) quando ainda vazios.
+function selectTemplate(id) {
+  const t = findTemplate(id);
+  if (!t) return;
+  state.templateId = t.id;
+  for (const radio of document.querySelectorAll('input[name="ap-template"]')) radio.checked = radio.value === t.id;
+  if (t.engine) {
+    const own = CLASSIC_TEMPLATES.find(c => c.nativeStore === store().slug);
+    $('ap-storeMode').checked = true;
+    if (own && !$('ap-whatsapp').value.trim()) $('ap-whatsapp').value = formatWhatsApp(own.defaults.contact.whatsapp);
+    if (own && !$('ap-instagram').value.trim()) $('ap-instagram').value = own.defaults.contact.instagram;
+  }
+  applyTemplateUI();
+  loadFrame();
+  changed();
+}
+// Pedido vindo do cartão "Modelos de vitrine" (aurora-panel.js).
+function consumePick() {
+  const id = window.PAPELIZA_PICK_TEMPLATE;
+  if (!id || !state.started || $('ap-form').hasAttribute('inert')) return;
+  window.PAPELIZA_PICK_TEMPLATE = null;
+  if (id !== state.templateId) selectTemplate(id);
+  say('Modelo ' + (findTemplate(id)?.name || '') + ' selecionado. Ajuste, salve o rascunho e publique quando estiver pronto.');
+  $('appearance-main').scrollIntoView({ block: 'start' });
+}
+document.addEventListener('papeliza:pick-template', consumePick);
 
 function setDevice(device) {
   $('ap-frame-wrap').dataset.device = device;
@@ -355,6 +378,7 @@ function route() {
     if (current) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
   });
   if (appearance && !state.started) { state.started = true; start(); }
+  else if (appearance) consumePick();
 }
 
 async function start() {
@@ -374,6 +398,7 @@ async function start() {
   finally { form.removeAttribute('inert'); form.removeAttribute('aria-busy'); }
   renderState();
   if (!state.available) say(explain({ code: UNAVAILABLE }));
+  consumePick();
 }
 
 function init() {

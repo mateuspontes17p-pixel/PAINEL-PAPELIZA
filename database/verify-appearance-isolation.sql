@@ -109,6 +109,17 @@ begin
   begin perform public.publish_appearance(lapis); raise exception 'London publicou na Lápis'; exception when insufficient_privilege then null; end;
   begin perform public.restore_appearance(lapis, 1); raise exception 'London restaurou a Lápis'; exception when sqlstate 'P0002' then null; end;
 end $$;
+-- Modelo Papelaria Aurora (sem loja de origem): só publica em modo loja e com WhatsApp da própria loja
+do $$
+declare london uuid := current_setting('test.london')::uuid; v integer;
+begin
+  insert into public.storefront_appearance(store_id, draft_template_id, draft) values (london, 'aurora', '{"version":1,"colors":{"primary":"#07558a"}}');
+  begin perform public.publish_appearance(london); raise exception 'Aurora publicado sem modo loja'; exception when insufficient_privilege then null; end;
+  update public.storefront_appearance set draft = '{"version":1,"options":{"storeMode":true},"contact":{"whatsapp":"5543996654884"},"texts":{"heroTitle":"Papelaria & presentes criativos"}}' where store_id = london;
+  v := public.publish_appearance(london); assert v = 1, 'Aurora com modo loja e WhatsApp deveria publicar (v1)';
+  assert (select published_template_id from public.storefront_appearance where store_id = london) = 'aurora', 'Aurora não ficou publicado';
+  assert (select count(*) from public.storefront_appearance_history where store_id = london) = 1, 'Histórico da London não registrou o Aurora';
+end $$;
 reset role;
 
 -- Visitante anônimo: só colunas publicadas; rascunho e histórico inacessíveis
@@ -118,12 +129,12 @@ declare lapis uuid := current_setting('test.lapis')::uuid; london uuid := curren
 begin
   assert (select count(*) from public.storefront_appearance where store_id = lapis) = 1, 'Visitante deveria ler a aparência publicada';
   assert (select published #>> '{colors,primary}' from public.storefront_appearance where store_id = lapis) = '#445566', 'Visitante deveria ver a versão publicada (v2)';
-  assert (select count(*) from public.storefront_appearance where store_id = london) = 0, 'Loja sem publicação não deveria aparecer';
+  assert (select published_template_id from public.storefront_appearance where store_id = london) = 'aurora', 'Visitante deveria ver o Aurora publicado da London';
   begin perform draft from public.storefront_appearance; raise exception 'Visitante leu o rascunho'; exception when insufficient_privilege then null; end;
   begin perform 1 from public.storefront_appearance_history; raise exception 'Visitante leu o histórico'; exception when insufficient_privilege then null; end;
-  begin insert into public.storefront_appearance(store_id, draft_template_id) values (london, 'london'); raise exception 'Visitante gravou'; exception when insufficient_privilege then null; end;
+  begin insert into public.storefront_appearance(store_id, draft_template_id) values (gen_random_uuid(), 'london'); raise exception 'Visitante gravou'; exception when insufficient_privilege then null; end;
   begin perform public.publish_appearance(lapis); raise exception 'Visitante publicou'; exception when insufficient_privilege then null; end;
-  assert (select count(*) from public.storefront_templates) = 2, 'Visitante deveria ver o catálogo de modelos';
+  assert (select count(*) from public.storefront_templates) = 3, 'Visitante deveria ver o catálogo de modelos';
 end $$;
 reset role;
 rollback;

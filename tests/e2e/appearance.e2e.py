@@ -31,6 +31,7 @@ const load=()=>JSON.parse(localStorage.getItem(KEY)||'{"mode":"ok","rows":{},"hi
 const save=db=>localStorage.setItem(KEY,JSON.stringify(db));
 const STORES=%STORES%;
 const native={'london-papelaria':['london'],'lapis-de-cor':['lapis-de-cor']};
+const generic=['london','lapis-de-cor','aurora'];
 const stamp=db=>new Date(Date.UTC(2026,10,16,12,0,0)+(++db.tick)*1000).toISOString();
 const unavailable={error:{code:'PGRST205',status:404,message:'missing'}};
 const bad=(c,m)=>({error:{code:c,message:m}});
@@ -59,7 +60,7 @@ export const createClient=()=>({
  rpc:async(name,args)=>{const db=load(),row=db.rows[args.p_store],store=STORES.find(s=>s.id===args.p_store);
   if(db.mode==='unavailable')return unavailable;
   if(name==='publish_appearance'){if(!row)return bad('42501','sem rascunho');
-   if(!(native[store.slug]||[]).includes(row.draft_template_id))return bad('42501','Este modelo ainda não pode ser publicado para esta loja.');
+   if(!(native[store.slug]||[]).includes(row.draft_template_id)&&!(generic.includes(row.draft_template_id)&&row.draft?.options?.storeMode===true&&row.draft?.contact?.whatsapp))return bad('42501','Este modelo ainda não pode ser publicado para esta loja.');
    row.published=JSON.parse(JSON.stringify(row.draft));row.published_template_id=row.draft_template_id;row.published_version+=1;row.published_at=stamp(db);row.updated_at=stamp(db);
    db.history.push({store_id:row.store_id,version:row.published_version,template_id:row.published_template_id,config:row.published,created_at:row.published_at});save(db);return{data:row.published_version}}
   if(name==='restore_appearance'){const h=db.history.find(x=>x.store_id===args.p_store&&x.version===args.p_version);if(!row||!h)return bad('P0002','Versão não encontrada');
@@ -92,13 +93,15 @@ def install_routes(context, appearance):
         def js(body, status=200): route.fulfill(status=status, content_type='application/json', body=json.dumps(body))
         if '/rest/v1/stores' in url:
             slug = re.search(r'slug=eq\.([^&]+)', url).group(1)
-            return js([{'id': s['id'], 'name': s['name']} for s in STORES if s['slug'] == slug])
+            return js([{'id': s['id'], 'name': s['name'], 'slug': s['slug']} for s in STORES if s['slug'] == slug])
         if '/rest/v1/catalog_products' in url: return js(PRODUCTS)
         if '/rest/v1/catalog_categories' in url: return js([{'name': n} for n in ['Cadernos', 'Escrita', 'Acessórios', 'Presentes']])
         if '/rest/v1/storefront_appearance' in url:
             if appearance['mode'] == 'missing': return js({'code': 'PGRST205', 'message': 'missing'}, 404)
             if appearance['mode'] == 'none': return js([])
-            return js([appearance['row']])
+            row = appearance['row']
+            if row.get('store_id') and ('store_id=eq.' + row['store_id']) not in url: return js([])
+            return js([{k: v for k, v in row.items() if k != 'store_id'}])
         return js([])
     context.route('https://esm.sh/@supabase/supabase-js@2.49.8', fake_module)
     context.route('**/rest/v1/**', rest)
@@ -339,6 +342,69 @@ def main():
             page.fill('#ap-heroEyebrow', 'ALTERAÇÃO CONFLITANTE'); page.click('#ap-save')
             page.wait_for_function("document.getElementById('ap-message').textContent.includes('outra aba')")
             check('Conflito de edição é detectado e preserva o formulário', page.input_value('#ap-heroEyebrow') == 'ALTERAÇÃO CONFLITANTE')
+
+            print('\n[5b] Papelaria Aurora como modelo adicional (Lápis de Cor)')
+            ctxa = browser.new_context(viewport={'width': 1360, 'height': 900}, locale='pt-BR')
+            install_routes(ctxa, appearance)
+            pa = ctxa.new_page(); errs_a = []
+            pa.on('pageerror', lambda e: errs_a.append(str(e)))
+            pa.goto(BASE + '/index.html?loja=lapis-de-cor#modelos')
+            pa.wait_for_selector('#use-aurora', state='visible', timeout=8000)
+            pa.click('#use-aurora')
+            pa.wait_for_function("document.querySelector('input[name=ap-template][value=aurora]')?.checked===true", timeout=8000)
+            check('Cartão "Usar modelo" abre a Aparência com o Aurora selecionado', page.url != '' and pa.is_visible('#appearance-main'))
+            check('Aurora: modo loja ligado e WhatsApp atual da loja pré-preenchido', pa.is_checked('#ap-storeMode') and pa.input_value('#ap-whatsapp') == '(43) 9995-3336', pa.input_value('#ap-whatsapp'))
+            check('Aurora: prévia usa a vitrine da própria loja', 'loja/index.html?preview=1&loja=lapis-de-cor' in pa.get_attribute('#ap-frame', 'src'))
+            af = pa.frame_locator('#ap-frame'); af.locator('#products .card').first.wait_for(timeout=10000)
+            check('Prévia Aurora: catálogo e logo atuais da Lápis de Cor', af.locator('#products .card').count() == 6 and '/vitrine/assets/logo.png' in (af.locator('.shophead .mark img').get_attribute('src') or ''))
+            pa.fill('#ap-storeName', 'Lápis de Cor Centro'); pa.fill('#ap-primary', '#1d7a3a'); pa.fill('#ap-heroEyebrow', 'Frete grátis no bairro')
+            pa.wait_for_function("document.getElementById('ap-frame').contentDocument.querySelector('.shopName')?.textContent==='Lápis de Cor Centro'", timeout=6000)
+            check('Prévia Aurora ao vivo: nome, cor e aviso mudam sem salvar',
+                  pa.evaluate("getComputedStyle(document.getElementById('ap-frame').contentDocument.getElementById('app')).getPropertyValue('--brand').trim()") == '#1d7a3a'
+                  and 'Frete grátis no bairro' in pa.evaluate("document.getElementById('ap-frame').contentDocument.querySelector('.pinkStrip').textContent")
+                  and pa.evaluate("JSON.parse(localStorage.getItem('fakeDb')||'{}').rows?.['%s']" % LAPIS) is None)
+            pa.click('#ap-mobile'); pa.wait_for_timeout(500)
+            check('Prévia Aurora no celular sem rolagem horizontal', pa.evaluate("(()=>{const d=document.getElementById('ap-frame').contentDocument.documentElement;return d.scrollWidth<=d.clientWidth+1})()"))
+            pa.screenshot(path=f'{SHOTS}/painel-aurora-preview-celular.png'); pa.click('#ap-desktop')
+            pa.click('#ap-save'); pa.wait_for_function("document.getElementById('ap-state').textContent.startsWith('Rascunho salvo')", timeout=6000)
+            pa.click('#ap-publish'); pa.click('#ap-publish')
+            pa.wait_for_function("document.getElementById('ap-state').textContent==='Publicado · versão 1'", timeout=6000)
+            dba = pa.evaluate("JSON.parse(localStorage.getItem('fakeDb'))")
+            ra = dba['rows'][LAPIS]
+            check('Aurora publicado só na Lápis, com histórico', ra['published_template_id'] == 'aurora' and ra['published']['contact']['whatsapp'] == '554399953336' and len([h for h in dba['history'] if h['store_id'] == LAPIS]) == 1)
+            pa.screenshot(path=f'{SHOTS}/painel-aurora-publicado.png')
+            check('Painel com Aurora sem erros de JS', errs_a == [], errs_a)
+            ctxa.close()
+
+            saved_mode = dict(appearance)
+            appearance.clear(); appearance.update(mode='row', row={'store_id': LAPIS, 'published_template_id': 'aurora', 'published': ra['published']})
+            for label, vp in (('desktop', {'width': 1366, 'height': 900}), ('celular', {'width': 390, 'height': 844})):
+                cx = browser.new_context(viewport=vp, locale='pt-BR', is_mobile=vp['width'] < 600, has_touch=vp['width'] < 600)
+                install_routes(cx, appearance)
+                pg = cx.new_page(); errs_v = []; pg.on('pageerror', lambda e: errs_v.append(str(e)))
+                pg.goto(BASE + '/vitrine/index.html')
+                pg.wait_for_url('**/loja/?loja=lapis-de-cor', timeout=10000); pg.wait_for_selector('#products .card', timeout=10000)
+                check(f'Vitrine Lápis ({label}) redireciona para o Aurora publicado', pg.title() == 'Lápis de Cor Centro — Papelaria' and 'Frete grátis no bairro' in pg.inner_text('.pinkStrip'))
+                check(f'Vitrine Lápis ({label}): cor publicada e sem rolagem horizontal', pg.evaluate("getComputedStyle(document.getElementById('app')).getPropertyValue('--brand').trim()") == '#1d7a3a' and pg.evaluate("document.documentElement.scrollWidth<=document.documentElement.clientWidth+1"))
+                pg.evaluate("window.__opened=[];window.open=u=>{window.__opened.push(u);return null}")
+                pg.locator('#products .card').first.locator('.add').click(); pg.click('#cart'); pg.fill('#buyer', 'Cliente Teste'); pg.click('.checkout')
+                opened = [u for u in pg.evaluate('window.__opened') if isinstance(u, str) and 'wa.me' in u]
+                check(f'Vitrine Lápis ({label}): pedido vai para o WhatsApp da Lápis', len(opened) == 1 and opened[0].startswith('https://wa.me/554399953336?text=') and 'Caderno' in opened[0], opened)
+                pg.screenshot(path=f'{SHOTS}/vitrine-lapis-aurora-{label}.png')
+                check(f'Vitrine Lápis ({label}) sem erros de JS', errs_v == [], errs_v)
+                cx.close()
+            ctx, page2, errors2 = open_store(browser, appearance, '/london/index.html')
+            check('London continua na vitrine clássica (sem herdar o Aurora da Lápis)', page2.url.endswith('/london/index.html') and page2.locator('.product-card').count() == 6 and root_var(page2, '--green') == '#07558a')
+            ctx.close()
+            cx = browser.new_context(viewport={'width': 1366, 'height': 900}); install_routes(cx, appearance); pg = cx.new_page()
+            pg.goto(BASE + '/loja/?loja=london-papelaria'); pg.wait_for_url('**/london/index.html', timeout=10000)
+            check('/loja/ da London (sem Aurora publicado) volta para a página clássica', True)
+            # imagem de outra loja na configuração publicada: recusada, vitrine segue com o padrão da loja
+            appearance['row'] = {'store_id': LAPIS, 'published_template_id': 'aurora', 'published': {'version': 1, 'images': {'logoPath': LONDON + '/branding/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.png'}, 'options': {'storeMode': True}, 'contact': {'whatsapp': '554399953336'}}}
+            pg.goto(BASE + '/loja/?loja=lapis-de-cor'); pg.wait_for_selector('#products .card', timeout=10000)
+            check('Logo de outra loja na configuração é ignorada (isolamento)', LONDON not in (pg.locator('.shophead .mark img').get_attribute('src') or ''))
+            cx.close()
+            appearance.clear(); appearance.update(saved_mode)
 
             print('\n[6] Painel: migração ainda não aplicada')
             page.evaluate("(()=>{const db=JSON.parse(localStorage.getItem('fakeDb'));db.mode='unavailable';localStorage.setItem('fakeDb',JSON.stringify(db))})()")
