@@ -1,0 +1,22 @@
+/* Complemento do modelo Aurora para vitrines conectadas ao catálogo (Supabase). */
+#app .desktopNav{background:var(--nav-fill,var(--header-fill));color:var(--nav-ink,var(--header-ink))}
+#app .pinkStrip{background:var(--header-fill);color:var(--header-ink)}
+.card .pimg{width:100%;aspect-ratio:1.3;display:block;background-color:#f6f3f4;background-repeat:no-repeat}
+.pimg.noPhoto,.cartThumb.noPhoto,.catSprite.noPhoto{display:grid;place-items:center;font:700 32px/1 Georgia,serif;color:var(--brand);background:color-mix(in srgb,var(--brand) 10%,white)}
+.cartRow .cartThumb{width:64px;height:72px;border-radius:7px;background-color:#f7f4f4;background-repeat:no-repeat}
+.categoryPic .catSprite,.categoryPic>b{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background-repeat:no-repeat;background-color:color-mix(in srgb,var(--brand) 10%,white);color:var(--brand);font:700 22px Georgia,serif}
+.categoryPic.all{display:grid;place-items:center;background:color-mix(in srgb,var(--brand) 12%,white);color:var(--brand)}
+.categoryPic.all svg{width:26px;height:26px}
+.cataloghead p{font-size:13px;color:#677780}
+.emptyGrid{grid-column:1/-1;text-align:center;padding:30px 0;color:#677780}
+.midBanner{background:linear-gradient(110deg,var(--brand),color-mix(in srgb,var(--brand) 55%,var(--accent)));color:var(--ink);border-radius:12px}
+.midBanner h2{font-size:clamp(22px,3vw,36px);letter-spacing:-1px;line-height:1.05}
+.midBanner p{margin:8px 0 14px;font-size:14px;opacity:.92}
+.midBanner button{background:var(--accent);color:var(--accentInk);font-weight:700;border-radius:8px;padding:10px 16px}
+#heroGallery .hero .herotext{max-width:70%}
+#heroGallery>.galleryPhoto{object-fit:cover;width:100%}
+.loading,.loadError{max-width:560px;margin:18vh auto;text-align:center;padding:24px;font:16px Inter,"Segoe UI",Arial,sans-serif;color:#40525a}
+.loadError button{margin-top:14px;border:1px solid #b9c6cb;border-radius:8px;padding:10px 16px;background:white}
+/* Logo presente: o nome fica só para leitores de tela (evita cabeçalho alto com nomes longos). */
+#app .centerBrand:has(.mark img) .storetitle b{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+@media(max-width:839px){#heroGallery>.galleryPhoto{height:auto;max-height:70vh;object-fit:contain}}

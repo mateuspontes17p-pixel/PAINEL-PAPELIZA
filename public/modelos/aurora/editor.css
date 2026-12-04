@@ -1,0 +1,21 @@
+.editorPage main{padding-top:20px}
+.gate{max-width:640px;margin:10vh auto;text-align:center;color:#40525a;line-height:1.5}
+.editorPage #layout{display:grid;gap:22px}
+@media(min-width:960px){.editorPage #layout{grid-template-columns:minmax(300px,30%) minmax(0,1fr)}.editorPage aside{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}
+.previewWrap{border:1px solid #d9dfe3;border-radius:13px;background:white;overflow:hidden;align-self:start}
+.previewWrap #preview{border:0;border-radius:0}
+textarea{width:100%;border:1px solid #cad4d8;border-radius:7px;padding:10px 11px;font:14px Inter,"Segoe UI",Arial,sans-serif;margin-top:6px}
+.colors .auto{border:0;padding:4px 0 0;font-weight:500;font-size:12px}
+.colors .auto input{width:auto;height:auto}
+.actions{display:grid;gap:10px}
+#save-draft{border:1px solid #007980;color:#00737a;border-radius:8px;padding:11px;font-weight:700}
+.secondary{display:flex;gap:12px;flex-wrap:wrap;font-size:13px}
+.secondary button,.linkish{text-decoration:underline;color:#46606a;font-size:13px;padding:6px 0}
+.slots{display:grid;gap:8px;margin-top:12px}
+.slideSlot{display:flex;align-items:center;gap:8px;border:1px dashed #b7c8ca;border-radius:8px;padding:8px}
+.slideSlot label{position:relative;display:flex;align-items:center;gap:10px;flex:1;margin:0;cursor:pointer}
+.slideSlot input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.slideSlot img{width:64px;height:40px;object-fit:cover;border-radius:5px}
+.slideSlot>button{font-size:20px;width:32px;height:32px}
+.editorPage #status:not(:empty){font-size:14px}
+.editorPage #status.error{color:#a12a2a}
